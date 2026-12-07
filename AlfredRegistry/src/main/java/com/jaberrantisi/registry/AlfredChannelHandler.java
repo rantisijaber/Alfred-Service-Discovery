@@ -8,7 +8,6 @@ import io.netty.channel.ChannelHandler;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
 import lombok.AllArgsConstructor;
-import java.util.List;
 
 @AllArgsConstructor
 @ChannelHandler.Sharable
@@ -22,31 +21,32 @@ public class AlfredChannelHandler extends ChannelInboundHandlerAdapter {
         ObjectMapper protocolMapper = alfredProtocol.getMapper();
         AlfredObj msgObject = protocolMapper.readValue(strMsg, AlfredObj.class);
         AlfredMessageType msgType = msgObject.getMessageType();
+
         switch (msgType) {
             case AlfredMessageType.REGISTRATION:
-                AlfredService service = alfredProtocol.getMapper()
+                AlfredService service = protocolMapper
                         .convertValue(msgObject.getPayload(), AlfredService.class);
                 serviceManager.addService(service);
-                context.writeAndFlush("Service successfully registered\n");
+                context.writeAndFlush(protocolMapper.writeValueAsString(
+                        new AlfredObj(AlfredMessageType.REGISTRATION_RESPONSE,
+                        "Successfully registered service")));
                 context.close();
                 break;
             case AlfredMessageType.HEARTBEAT:
-                AlfredHeartbeat heartbeat = alfredProtocol.getMapper()
+                AlfredHeartbeat heartbeat = protocolMapper
                         .convertValue(msgObject.getPayload(), AlfredHeartbeat.class);
                 serviceManager.acceptHeartbeat(heartbeat);
-                context.writeAndFlush("Successfully received heartbeat\n");
+                context.writeAndFlush(protocolMapper.writeValueAsString(
+                        new AlfredObj(AlfredMessageType.HEARTBEAT_RESPONSE,
+                        "Successfully received heartbeat\n")));
                 context.close();
                 break;
             case AlfredMessageType.QUERY:
-                AlfredQuery query = alfredProtocol.getMapper()
+                AlfredQuery query = protocolMapper
                         .convertValue(msgObject.getPayload(), AlfredQuery.class);
-                List<AlfredService> ref = serviceManager.getServiceMap().get(query.getServiceName());
-                List<AlfredService> copy  = ref == null ? List.of() : ref
-                        .stream()
-                        .filter(alfredService ->
-                                alfredService.getStatus() == AlfredServiceStatus.HEALTHY)
-                        .toList();
-                String listServices = protocolMapper.writeValueAsString(new AlfredObj(AlfredMessageType.QUERY_RESPONSE, copy)) + '\n';
+                String listServices = protocolMapper.writeValueAsString(
+                        new AlfredObj(AlfredMessageType.QUERY_RESPONSE,
+                        serviceManager.getServiceList(query))) + '\n';
                 context.writeAndFlush(listServices);
                 context.close();
                 break;

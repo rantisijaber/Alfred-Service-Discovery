@@ -1,4 +1,4 @@
-package com.jaberrantisi;
+package com.jaberrantisi.sender;
 
 public class AlfredHeartbeatSender {
 

@@ -2,6 +2,7 @@ package com.jaberrantisi.registry;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jaberrantisi.model.AlfredHeartbeat;
+import com.jaberrantisi.model.AlfredQuery;
 import com.jaberrantisi.model.AlfredService;
 import com.jaberrantisi.model.AlfredServiceStatus;
 
@@ -21,7 +22,7 @@ public class AlfredServiceManager {
     public AlfredServiceManager() {
         this.serviceMap = new ConcurrentHashMap<>();
         this.mapper = new ObjectMapper();
-        mapper.findAndRegisterModules();
+        this.mapper.findAndRegisterModules();
         this.scheduler = Executors.newSingleThreadScheduledExecutor();
         startStatusUpdater();
     }
@@ -32,6 +33,15 @@ public class AlfredServiceManager {
         } catch (Exception e) {
             System.err.println("Status updater failed. Error: " + e.getMessage());
         }
+    }
+
+    public List<AlfredService> getServiceList(AlfredQuery query) {
+        List<AlfredService> ref = this.getServiceMap().get(query.getServiceName());
+        return ref == null ? List.of() : ref
+                .stream()
+                .filter(alfredService ->
+                        alfredService.getStatus() == AlfredServiceStatus.HEALTHY)
+                .toList();
     }
 
     public void addService(AlfredService alfredService) {
@@ -72,5 +82,9 @@ public class AlfredServiceManager {
                         else alfredService.setStatus(AlfredServiceStatus.DOWN);
                     });
         });
+    }
+
+    public void printMap() {
+        this.serviceMap.forEach((k, v) -> System.out.println(k));
     }
 }
